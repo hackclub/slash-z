@@ -8,6 +8,9 @@ import fetch from 'node-fetch'
 import metrics from '../../../metrics.js'
 import ensureSlackAuthenticated from '../../ensure-slack-authenticated.js'
 
+// users who get a one-click "join as host" link while we test it in production
+const HOST_LINK_TESTER_IDS = ['U022XFD2TML']
+
 // exported for the /api/endpoints/slack dispatcher, which verifies the
 // request signature before dispatching here
 export const slashZ = async (req, res) => {
@@ -153,6 +156,13 @@ export const slashZ = async (req, res) => {
     body: JSON.stringify(slackPostFields)
   })
 
+  // start_url contains a token that signs whoever opens it in as the Zoom host,
+  // so only ever put it in the ephemeral message
+  const showHostLink = HOST_LINK_TESTER_IDS.includes(req.body.user_id) && meeting.start_url
+  const hostLinkText = showHostLink
+    ? ` Or <${meeting.start_url}|join directly as the host> (don't share this link!).`
+    : ''
+
   await fetch(req.body.response_url, {
     method: 'post',
     headers: {
@@ -165,7 +175,7 @@ export const slashZ = async (req, res) => {
         type: 'section',
         text: {
           type: 'mrkdwn',
-          text: `You find a hastily scribbled note on the ground. You find the numbers *${meeting.hostKey}* you can use to <https://support.zoom.us/hc/en-us/articles/205172555-Using-your-host-key#h_8b2de46c-afc6-44ff-a729-eaba6fb49bfa|make yourself the host> of the *${meeting.displayName}*.`
+          text: `You find a hastily scribbled note on the ground. You find the numbers *${meeting.hostKey}* you can use to <https://support.zoom.us/hc/en-us/articles/205172555-Using-your-host-key#h_8b2de46c-afc6-44ff-a729-eaba6fb49bfa|make yourself the host> of the *${meeting.displayName}*.${hostLinkText}`
         }
       }]
     })
